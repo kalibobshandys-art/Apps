@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bob’s Bangarang</title>
+
+<style>
+:root{
+  --bg:#f4e5c8;
+  --wood:#7b6956;
+  --wood-dark:#4a3f34;
+  --ink:#151414;
+  --accent:#1e6f7a;
+}
+html,body{
+  margin:0;
+  background:var(--bg);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  color:var(--ink);
+}
+.screen{
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  padding:16px;
+}
+h1{margin:0;font-size:28px}
+p{margin:0;opacity:.85}
+button,a.btn{
+  background:var(--accent);
+  color:#fff;
+  border:none;
+  border-radius:14px;
+  padding:14px 20px;
+  font-weight:800;
+  font-size:16px;
+  cursor:pointer;
+  text-decoration:none;
+}
+button.secondary{background:#e8d9b9;color:var(--ink)}
+canvas{
+  width:90vmin;
+  height:90vmin;
+  max-width:420px;
+  max-height:420px;
+  background:var(--wood);
+  border:6px solid var(--wood-dark);
+  border-radius:20px;
+}
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.6);
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+.card{
+  background:#fff;
+  border-radius:18px;
+  padding:22px;
+  text-align:center;
+  max-width:340px;
+}
+.hidden{display:none}
+.small{font-size:14px;opacity:.85}
+</style>
+</head>
+
+<body>
+
+<div id="menu" class="screen">
+  <h1>BOB’S BANGARANG</h1>
+  <p>Old beach houses. Loose nails.</p>
+  <button id="start">Start</button>
+</div>
+
+<div id="game" class="screen hidden">
+  <div id="levelText"><strong>Deck</strong></div>
+  <canvas id="board"></canvas>
+  <div>Score: <span id="score">0</span></div>
+</div>
+
+<div id="between" class="overlay">
+  <div class="card">
+    <h2>Bob steps back…</h2>
+    <p id="betweenMsg">Looks it over.</p>
+    <br>
+    <button id="next">Next level</button>
+  </div>
+</div>
+
+<div id="over" class="overlay">
+  <div class="card">
+    <h2>That’ll hold.</h2>
+    <p>If yours won’t—</p>
+    <br>
+
+    <!-- PHONE -->
+    <a class="btn" href="tel:13609704870">Call 360-970-4870</a>
+
+    <br><br>
+
+    <!-- EMAIL -->
+    <a class="btn secondary" href="mailto:bobsbeachhouses@gmail.com">
+      bobsbeachhouses@gmail.com
+    </a>
+
+    <br><br>
+    <button class="secondary" id="restart">Play again</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const LEVELS = ["Deck","House","Porch"];
+  const PHONE = "3609704870";
+  const EMAIL = "bobsbeachhouses@gmail.com";
+
+  const menu = document.getElementById("menu");
+  const game = document.getElementById("game");
+  const between = document.getElementById("between");
+  const over = document.getElementById("over");
+
+  const levelText = document.getElementById("levelText");
+  const scoreEl = document.getElementById("score");
+  const betweenMsg = document.getElementById("betweenMsg");
+
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+
+  const GRID = 3;
+  let active = -1;
+  let score = 0;
+  let hits = 0;
+  let level = 0;
+  let timer = null;
+
+  function resize(){
+    const s = canvas.clientWidth;
+    canvas.width = s;
+    canvas.height = s;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const c = canvas.width / GRID;
+
+    for(let i=0;i<9;i++){
+      const r = Math.floor(i/GRID);
+      const col = i%GRID;
+      const x = col*c;
+      const y = r*c;
+
+      ctx.strokeStyle="rgba(0,0,0,.2)";
+      ctx.strokeRect(x,y,c,c);
+
+      if(i===active){
+        ctx.beginPath();
+        ctx.arc(x+c/2,y+c/2,c*0.18,0,Math.PI*2);
+        ctx.fillStyle="#cfd3d6";
+        ctx.fill();
+      }
+    }
+  }
+
+  function spawn(){
+    active = Math.floor(Math.random()*9);
+    draw();
+    timer = setTimeout(endGame, 1400 - level*250);
+  }
+
+  function startLevel(){
+    levelText.textContent = LEVELS[level];
+    between.style.display = "none";
+    spawn();
+  }
+
+  function endGame(){
+    clearTimeout(timer);
+    active = -1;
+    over.style.display = "flex";
+  }
+
+  canvas.addEventListener("pointerdown",(e)=>{
+    if(active === -1) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const c = canvas.width / GRID;
+    const col = Math.floor(x / c);
+    const row = Math.floor(y / c);
+    const i = row*GRID + col;
+
+    if(i === active){
+      clearTimeout(timer);
+      score++;
+      hits++;
+      scoreEl.textContent = score;
+      active = -1;
+
+      if(hits >= 5){
+        hits = 0;
+        level++;
+        if(level >= LEVELS.length){
+          endGame();
+          return;
+        }
+        betweenMsg.textContent = LEVELS[level] + " next.";
+        between.style.display = "flex";
+      } else {
+        spawn();
+      }
+    }
+  });
+
+  document.getElementById("start").onclick = ()=>{
+    menu.classList.add("hidden");
+    game.classList.remove("hidden");
+    score = 0;
+    hits = 0;
+    level = 0;
+    scoreEl.textContent = 0;
+    startLevel();
+  };
+
+  document.getElementById("next").onclick = startLevel;
+
+  document.getElementById("restart").onclick = ()=>{
+    over.style.display = "none";
+    menu.classList.remove("hidden");
+    game.classList.add("hidden");
+  };
+})();
+</script>
+
+</body>
+</html>
